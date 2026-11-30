@@ -39,6 +39,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         render()
+        if (savedInstanceState == null) Updater.check(this, true)
     }
 
     override fun onResume() {
@@ -332,6 +333,11 @@ class MainActivity : Activity() {
             store.clearLog()
             render()
         })
+
+        // Update
+        root.addView(header("App-Update"))
+        root.addView(label("Installierte Version: Build ${Updater.installedBuild(this)}", 13f))
+        root.addView(button("Nach Update suchen") { Updater.check(this, false) })
 
         setContentView(ScrollView(this).apply { addView(root) })
     }
