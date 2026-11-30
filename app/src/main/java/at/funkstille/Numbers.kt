@@ -20,8 +20,12 @@ object Numbers {
 
     /** Nummer im internationalen Format, z. B. +436648275123 (für Umleitungscodes). */
     fun international(raw: String): String {
-        val c = canonical(raw)
-        return if (c.isEmpty()) "" else "+$c"
+        val t = raw.trim()
+        val digits = t.filter { it.isDigit() }
+        if (digits.isEmpty()) return ""
+        // Kurznummern (z. B. Mailbox 66477) ohne führende 0/+ bleiben unverändert
+        if (!t.startsWith("+") && !t.startsWith("0")) return digits
+        return "+" + canonical(t)
     }
 
     fun matches(entry: Entry, number: String): Boolean {
