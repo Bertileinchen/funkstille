@@ -7,21 +7,15 @@
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:scaleX="0.9"
-        android:scaleY="0.9"
-        android:translateX="-0.9"
-        android:translateY="0.9">
-        <group
-            android:scaleX="2.3"
-            android:scaleY="2.3"
-            android:translateX="22.4"
-            android:translateY="29.4">
-            <path
-                android:fillColor="#000000"
-                android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z" />
+        android:scaleX="0.82"
+        android:scaleY="0.82"
+        android:translateX="-2.46"
+        android:translateY="7.38">
+        <group android:scaleX="1.9" android:scaleY="1.9" android:translateX="20" android:translateY="34">
+            <path android:fillColor="#000000" android:pathData="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z" />
         </group>
-            <path
-            android:fillColor="#000000"
-            android:pathData="M73.10,26.05 A8,8 0 1 0 81.48,36.83 A7,7 0 0 1 73.10,26.05 Z" />
+        <path android:pathData="M60,44 h9 l-9,10 h9" android:strokeColor="#000000" android:strokeWidth="4.0" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M70,26 h12 l-12,13 h12" android:strokeColor="#000000" android:strokeWidth="4.7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M84,6 h15 l-15,16 h15" android:strokeColor="#000000" android:strokeWidth="5.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
     </group>
 </vector>
