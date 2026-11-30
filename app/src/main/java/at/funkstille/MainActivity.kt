@@ -346,7 +346,10 @@ class MainActivity : Activity() {
         }
         head.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_logo)
-            background = shape(col(R.color.ic_background), 16)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF3552C9.toInt(), 0xFF1B2E80.toInt())
+            ).apply { cornerRadius = dp(16).toFloat() }
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
         val titles = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
