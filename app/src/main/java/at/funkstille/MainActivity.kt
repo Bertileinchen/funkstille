@@ -6,17 +6,19 @@ import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -47,32 +49,124 @@ class MainActivity : Activity() {
         render()
     }
 
-    // ---------- Hilfsfunktionen für die Oberfläche ----------
+    // ---------- Design-Bausteine ----------
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun col(id: Int) = getColor(id)
 
-    private fun label(text: String, size: Float = 15f, bold: Boolean = false): TextView =
-        TextView(this).apply {
-            this.text = text
-            textSize = size
-            if (bold) setTypeface(null, Typeface.BOLD)
-            setPadding(0, dp(4), 0, dp(4))
+    private fun shape(color: Int, radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radiusDp).toFloat()
         }
 
-    private fun header(text: String): TextView =
-        label(text, 18f, true).apply { setPadding(0, dp(20), 0, dp(4)) }
+    private fun params(top: Int = 0, bottom: Int = 0, w: Int = ViewGroup.LayoutParams.MATCH_PARENT) =
+        LinearLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(0, dp(top), 0, dp(bottom))
+        }
 
-    private fun button(text: String, onClick: () -> Unit): Button =
+    private fun text(
+        s: String,
+        size: Float = 15f,
+        color: Int = col(R.color.text),
+        bold: Boolean = false
+    ): TextView = TextView(this).apply {
+        this.text = s
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        setTextColor(color)
+        if (bold) setTypeface(null, Typeface.BOLD)
+    }
+
+    private fun muted(s: String, size: Float = 13f) = text(s, size, col(R.color.text_muted))
+
+    private fun card(bg: Int = col(R.color.surface)): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = shape(bg, 20)
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            layoutParams = params(bottom = 12)
+        }
+
+    private fun cardTitle(s: String) = text(s, 17f, bold = true).apply { setPadding(0, 0, 0, dp(4)) }
+
+    private fun button(label: String, primary: Boolean = false, onClick: () -> Unit): Button =
         Button(this).apply {
-            this.text = text
+            text = label
             isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            stateListAnimator = null
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            if (primary) {
+                background = shape(col(R.color.accent), 22)
+                setTextColor(col(R.color.on_accent))
+            } else {
+                background = shape(col(R.color.surface_variant), 22)
+                setTextColor(col(R.color.text))
+            }
             setOnClickListener { onClick() }
+        }
+
+    private fun buttonRow(vararg buttons: Button): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = params(top = 10)
+            buttons.forEachIndexed { i, b ->
+                addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i > 0) leftMargin = dp(8)
+                })
+            }
+        }
+
+    /** Umschalter mit zwei oder mehr Optionen. */
+    private fun segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = shape(col(R.color.surface_variant), 22)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = params(top = 8)
+            options.forEachIndexed { i, o ->
+                val on = i == selected
+                addView(TextView(context).apply {
+                    text = o
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(col(if (on) R.color.on_accent else R.color.text))
+                    if (on) background = shape(col(R.color.accent), 18)
+                    setPadding(dp(8), dp(10), dp(8), dp(10))
+                    setOnClickListener { onSelect(i) }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+        }
+
+    private fun chip(title: String, subtitle: String?, onRemove: () -> Unit): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = shape(col(R.color.surface_variant), 14)
+            setPadding(dp(14), dp(10), dp(6), dp(10))
+            layoutParams = params(top = 6)
+            val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(text(title, 15f, bold = true))
+            if (subtitle != null) box.addView(muted(subtitle))
+            addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(context).apply {
+                text = "✕"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setTextColor(col(R.color.text_muted))
+                gravity = Gravity.CENTER
+                setPadding(dp(14), dp(6), dp(14), dp(6))
+                setOnClickListener { onRemove() }
+            })
         }
 
     private fun ask(title: String, hint: String, inputType: Int, onOk: (String) -> Unit) {
         val input = EditText(this).apply {
             this.hint = hint
             this.inputType = inputType
+            setPadding(dp(24), dp(16), dp(24), dp(16))
         }
         AlertDialog.Builder(this)
             .setTitle(title)
@@ -146,7 +240,9 @@ class MainActivity : Activity() {
 
     private fun disable() {
         store.active = false
-        if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
+            forwardTarget().isNotBlank()
+        ) {
             Forwarding.send(this, Forwarding.DEACTIVATE)
         }
         render()
@@ -208,33 +304,30 @@ class MainActivity : Activity() {
         store.setEntries(key, list)
     }
 
-    private fun addEntryRows(root: LinearLayout, key: String) {
+    private fun listCard(title: String, hint: String, key: String): LinearLayout {
+        val c = card()
+        c.addView(cardTitle(title))
+        c.addView(muted(hint))
         val items = store.entries(key)
-        if (items.isEmpty()) root.addView(label("– leer –"))
+        if (items.isEmpty()) {
+            c.addView(muted("Noch nichts eingetragen.").apply { setPadding(0, dp(10), 0, 0) })
+        }
         items.forEachIndexed { idx, e ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val text = TextView(this).apply {
-                this.text = if (e.exact) "${e.label}\n${e.value}" else "Muster: ${e.value}"
-                textSize = 15f
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            row.addView(text)
-            row.addView(button("✕") {
+            val remove = {
                 items.removeAt(idx)
                 store.setEntries(key, items)
                 render()
-            })
-            root.addView(row)
+            }
+            c.addView(
+                if (e.exact) chip(e.label, e.value, remove)
+                else chip("Muster: ${e.value}", "enthält diese Ziffern", remove)
+            )
         }
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(button("Muster hinzufügen") { addPattern(key) })
-        buttons.addView(button("Aus Telefonbuch") {
-            pickContact(if (key == Store.KEY_BLOCK) reqBlock else reqAllow)
-        })
-        root.addView(buttons)
+        c.addView(buttonRow(
+            button("+ Muster") { addPattern(key) },
+            button("+ Kontakt") { pickContact(if (key == Store.KEY_BLOCK) reqBlock else reqAllow) }
+        ))
+        return c
     }
 
     // ---------- Oberfläche ----------
@@ -242,103 +335,139 @@ class MainActivity : Activity() {
     private fun render() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(32))
+            setPadding(dp(16), dp(20), dp(16), dp(32))
         }
 
-        // Einrichtung
+        // Kopf mit Logo
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = params(bottom = 16)
+        }
+        head.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_logo)
+            background = shape(col(R.color.ic_background), 16)
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
+        titles.addView(text("Funkstille", 26f, bold = true))
+        titles.addView(muted("Dienstliche Anrufe im Urlaub abweisen"))
+        head.addView(titles)
+        root.addView(head)
+
+        // Einrichtung (nur wenn nötig)
         val ok = setupComplete()
-        root.addView(header("Einrichtung"))
-        root.addView(label(if (ok) "✓ Berechtigungen und Anruf-Filter aktiv" else "Noch nicht eingerichtet: Berechtigungen (Telefon, Kontakte) und Anruf-Filter fehlen."))
-        if (!ok) root.addView(button("Einrichtung starten") { setup() })
-
-        // Schalter
-        root.addView(header("Funkstille"))
-        val sw = Switch(this).apply {
-            text = "Dienstliche Anrufe abweisen"
-            textSize = 16f
-            isChecked = store.active
+        if (!ok) {
+            val c = card(col(R.color.warn_bg))
+            c.addView(text("Einrichtung nötig", 17f, col(R.color.warn_text), true))
+            c.addView(text(
+                "Funkstille braucht die Berechtigungen Telefon und Kontakte und muss als Anruf-Filter bestätigt werden.",
+                14f, col(R.color.warn_text)
+            ).apply { setPadding(0, dp(4), 0, 0) })
+            c.addView(buttonRow(button("Einrichtung starten", true) { setup() }))
+            root.addView(c)
         }
-        sw.setOnCheckedChangeListener { _, on -> if (on) enable() else disable() }
-        root.addView(sw)
+
+        // Hauptschalter
+        val on = store.active
+        val main = card(col(if (on) R.color.active_bg else R.color.surface))
+        val mainRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val mainText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        mainText.addView(text(if (on) "Funkstille ist AN" else "Funkstille ist AUS", 20f, bold = true))
+        mainText.addView(muted(if (on) "Gesperrte Nummern werden abgewiesen." else "Alle Anrufe kommen normal durch."))
+        mainRow.addView(mainText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw = Switch(this).apply {
+            isChecked = on
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList = ColorStateList(states, intArrayOf(col(R.color.accent), col(R.color.text_muted)))
+            trackTintList = ColorStateList(states, intArrayOf(col(R.color.surface_variant), col(R.color.surface_variant)))
+        }
+        sw.setOnCheckedChangeListener { _, checked -> if (checked) enable() else disable() }
+        mainRow.addView(sw)
+        main.addView(mainRow)
+        root.addView(main)
 
         // Umleitung
-        root.addView(header("Umleitung (Anrufer werden weitergeleitet)"))
-        val group = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val rbNumber = RadioButton(this).apply {
-            text = "Wunschnummer"
-            id = 1001
-        }
-        val rbMailbox = RadioButton(this).apply {
-            text = "Mailbox"
-            id = 1002
-        }
-        group.addView(rbNumber)
-        group.addView(rbMailbox)
-        group.check(if (store.forwardMode == "mailbox") 1002 else 1001)
-        group.setOnCheckedChangeListener { _, id ->
-            store.forwardMode = if (id == 1002) "mailbox" else "number"
+        val fwd = card()
+        fwd.addView(cardTitle("Umleitung"))
+        fwd.addView(muted("Wohin Anrufer geleitet werden, wenn sie abgewiesen werden."))
+        fwd.addView(segmented(listOf("Wunschnummer", "Mailbox"), if (store.forwardMode == "mailbox") 1 else 0) { i ->
+            store.forwardMode = if (i == 1) "mailbox" else "number"
             render()
-        }
-        root.addView(group)
-
+        })
         if (store.forwardMode == "mailbox") {
-            root.addView(label("Mailbox-Nummer: " + store.mailboxNumber.ifBlank { "nicht gesetzt" }))
-            root.addView(button("Mailbox-Nummer eingeben") {
-                ask("Mailbox-Nummer", "laut A1-Mobilbox-Einstellungen", InputType.TYPE_CLASS_PHONE) { v ->
+            fwd.addView(text("Mailbox: " + store.mailboxNumber.ifBlank { "keine Nummer gesetzt" }, 15f).apply {
+                setPadding(0, dp(12), 0, 0)
+            })
+            fwd.addView(buttonRow(button("Mailbox-Nummer eingeben") {
+                ask("Mailbox-Nummer", "leer lassen = keine Umleitung", InputType.TYPE_CLASS_PHONE) { v ->
                     store.mailboxNumber = Numbers.international(v)
                     render()
                 }
-            })
+            }))
         } else {
-            val shown = if (store.forwardNumber.isBlank()) "nicht gewählt"
-            else (store.forwardLabel.ifBlank { "" } + " " + store.forwardNumber).trim()
-            root.addView(label("Ziel: $shown"))
-            val b = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            b.addView(button("Aus Telefonbuch") { pickContact(reqForward) })
-            b.addView(button("Nummer eingeben") {
-                ask("Wunschnummer", "z. B. 0664 1234567", InputType.TYPE_CLASS_PHONE) { v ->
-                    store.forwardNumber = Numbers.international(v)
-                    store.forwardLabel = ""
-                    if (store.active) sendForwarding()
-                    render()
+            val shown = if (store.forwardNumber.isBlank()) "noch nicht gewählt"
+            else (store.forwardLabel + " " + store.forwardNumber).trim()
+            fwd.addView(text("Ziel: $shown", 15f).apply { setPadding(0, dp(12), 0, 0) })
+            fwd.addView(buttonRow(
+                button("Aus Telefonbuch") { pickContact(reqForward) },
+                button("Nummer eingeben") {
+                    ask("Wunschnummer", "z. B. 0664 1234567", InputType.TYPE_CLASS_PHONE) { v ->
+                        store.forwardNumber = Numbers.international(v)
+                        store.forwardLabel = ""
+                        if (store.active) sendForwarding()
+                        render()
+                    }
                 }
-            })
-            root.addView(b)
+            ))
         }
-        val fb = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fb.addView(button("Umleitung jetzt senden") { sendForwarding() })
-        fb.addView(button("Umleitung entfernen") { Forwarding.send(this, Forwarding.DEACTIVATE) })
-        root.addView(fb)
+        fwd.addView(buttonRow(
+            button("Umleitung senden") { sendForwarding() },
+            button("Umleitung löschen") { Forwarding.send(this, Forwarding.DEACTIVATE) }
+        ))
+        root.addView(fwd)
 
-        // Sperrliste
-        root.addView(header("Sperrliste"))
-        root.addView(label("Muster gilt für alle Nummern, die diese Ziffern enthalten (z. B. 8275).", 13f))
-        addEntryRows(root, Store.KEY_BLOCK)
-
-        // Whitelist
-        root.addView(header("Whitelist (hat Vorrang)"))
-        root.addView(label("Diese Nummern werden nie abgewiesen, auch wenn sie zur Sperrliste passen.", 13f))
-        addEntryRows(root, Store.KEY_ALLOW)
+        // Listen
+        root.addView(listCard("Sperrliste", "Muster gilt für alle Nummern, die diese Ziffern enthalten (z. B. 8275).", Store.KEY_BLOCK))
+        root.addView(listCard("Whitelist", "Diese Nummern werden nie abgewiesen und haben Vorrang vor der Sperrliste.", Store.KEY_ALLOW))
 
         // Protokoll
-        root.addView(header("Protokoll"))
+        val logCard = card()
+        logCard.addView(cardTitle("Protokoll"))
         val log = store.log()
-        if (log.isEmpty()) root.addView(label("– noch nichts abgewiesen –"))
+        if (log.isEmpty()) logCard.addView(muted("Noch nichts abgewiesen."))
         val fmt = SimpleDateFormat("dd.MM. HH:mm", Locale.GERMAN)
         for (l in log.take(60)) {
             val who = if (l.name.isBlank()) l.number else "${l.name} (${l.number})"
-            root.addView(label("${fmt.format(Date(l.time))}  $who", 14f))
+            logCard.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = params(top = 6)
+                addView(muted(fmt.format(Date(l.time)), 13f).apply { minWidth = dp(84) })
+                addView(text(who, 14f))
+            })
         }
-        if (log.isNotEmpty()) root.addView(button("Protokoll leeren") {
+        if (log.isNotEmpty()) logCard.addView(buttonRow(button("Protokoll leeren") {
             store.clearLog()
             render()
-        })
+        }))
+        root.addView(logCard)
 
         // Update
-        root.addView(header("App-Update"))
-        root.addView(label("Installierte Version: Build ${Updater.installedBuild(this)}", 13f))
-        root.addView(button("Nach Update suchen") { Updater.check(this, false) })
+        val upd = card()
+        upd.addView(cardTitle("App-Update"))
+        upd.addView(muted("Installierte Version: Build ${Updater.installedBuild(this)}"))
+        upd.addView(buttonRow(button("Nach Update suchen") { Updater.check(this, false) }))
+        root.addView(upd)
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(col(R.color.bg))
+            isVerticalScrollBarEnabled = false
+            addView(root)
+        })
     }
 }
