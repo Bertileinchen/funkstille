@@ -13,23 +13,6 @@ class Store(context: Context) {
         get() = sp.getBoolean("active", false)
         set(v) = sp.edit().putBoolean("active", v).apply()
 
-    /** "number" = Wunschnummer, "mailbox" = Mailbox-Nummer */
-    var forwardMode: String
-        get() = sp.getString("forwardMode", "number") ?: "number"
-        set(v) = sp.edit().putString("forwardMode", v).apply()
-
-    var forwardNumber: String
-        get() = sp.getString("forwardNumber", "") ?: ""
-        set(v) = sp.edit().putString("forwardNumber", v).apply()
-
-    var forwardLabel: String
-        get() = sp.getString("forwardLabel", "") ?: ""
-        set(v) = sp.edit().putString("forwardLabel", v).apply()
-
-    var mailboxNumber: String
-        get() = sp.getString("mailboxNumber", "") ?: ""
-        set(v) = sp.edit().putString("mailboxNumber", v).apply()
-
     fun entries(key: String): MutableList<Entry> {
         val out = mutableListOf<Entry>()
         val arr = try {

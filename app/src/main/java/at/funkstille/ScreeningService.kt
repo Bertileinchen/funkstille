@@ -14,7 +14,7 @@ class ScreeningService : CallScreeningService() {
             if (store.active && details.callDirection == Call.Details.DIRECTION_INCOMING) {
                 val number = details.handle?.schemeSpecificPart ?: ""
                 if (number.isNotEmpty() && Filter.shouldBlock(store, number)) {
-                    // Abweisen wie "Ablehnen": das Netz meldet "besetzt" -> Rufumleitung "bei besetzt" greift
+                    // Abweisen wie "Ablehnen": der Anrufer hört das Besetztzeichen bzw. landet auf der Mailbox
                     response = CallResponse.Builder()
                         .setDisallowCall(true)
                         .setRejectCall(true)

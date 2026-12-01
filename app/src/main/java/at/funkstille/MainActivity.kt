@@ -33,7 +33,6 @@ class MainActivity : Activity() {
 
     private val reqBlock = 1
     private val reqAllow = 2
-    private val reqForward = 3
     private val reqPerm = 7
     private val reqRole = 42
 
@@ -119,28 +118,6 @@ class MainActivity : Activity() {
             }
         }
 
-    /** Umschalter mit zwei oder mehr Optionen. */
-    private fun segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = shape(col(R.color.surface_variant), 22)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = params(top = 8)
-            options.forEachIndexed { i, o ->
-                val on = i == selected
-                addView(TextView(context).apply {
-                    text = o
-                    gravity = Gravity.CENTER
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
-                    setTextColor(col(if (on) R.color.on_accent else R.color.text))
-                    if (on) background = shape(col(R.color.accent), 18)
-                    setPadding(dp(8), dp(10), dp(8), dp(10))
-                    setOnClickListener { onSelect(i) }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            }
-        }
-
     private fun chip(title: String, subtitle: String?, onRemove: () -> Unit): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -179,8 +156,7 @@ class MainActivity : Activity() {
     // ---------- Einrichtung ----------
 
     private fun hasPermissions() =
-        checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
     private fun hasRole(): Boolean {
         val rm = getSystemService(RoleManager::class.java)
@@ -190,7 +166,7 @@ class MainActivity : Activity() {
     private fun setupComplete() = hasPermissions() && hasRole()
 
     private fun setup() {
-        val need = listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS)
+        val need = listOf(Manifest.permission.READ_CONTACTS)
             .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (need.isNotEmpty()) {
             requestPermissions(need.toTypedArray(), reqPerm)
@@ -215,18 +191,6 @@ class MainActivity : Activity() {
 
     // ---------- Ein- und Ausschalten ----------
 
-    private fun forwardTarget(): String =
-        if (store.forwardMode == "mailbox") store.mailboxNumber else store.forwardNumber
-
-    private fun sendForwarding() {
-        val target = forwardTarget()
-        if (target.isBlank()) {
-            Toast.makeText(this, "Kein Umleitungsziel gewählt – Anrufer hören nur „besetzt“.", Toast.LENGTH_LONG).show()
-            return
-        }
-        Forwarding.send(this, Forwarding.activateCode(target))
-    }
-
     private fun enable() {
         if (!setupComplete()) {
             Toast.makeText(this, "Bitte zuerst die Einrichtung abschließen.", Toast.LENGTH_LONG).show()
@@ -234,17 +198,11 @@ class MainActivity : Activity() {
             return
         }
         store.active = true
-        sendForwarding()
         render()
     }
 
     private fun disable() {
         store.active = false
-        if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
-            forwardTarget().isNotBlank()
-        ) {
-            Forwarding.send(this, Forwarding.DEACTIVATE)
-        }
         render()
     }
 
@@ -289,11 +247,6 @@ class MainActivity : Activity() {
         when (requestCode) {
             reqBlock -> addExact(Store.KEY_BLOCK, name, number)
             reqAllow -> addExact(Store.KEY_ALLOW, name, number)
-            reqForward -> {
-                store.forwardNumber = Numbers.international(number)
-                store.forwardLabel = name
-                if (store.active) sendForwarding()
-            }
         }
         render()
     }
@@ -367,7 +320,7 @@ class MainActivity : Activity() {
             val c = card(col(R.color.warn_bg))
             c.addView(text("Einrichtung nötig", 17f, col(R.color.warn_text), true))
             c.addView(text(
-                "Funkstille braucht die Berechtigungen Telefon und Kontakte und muss als Anruf-Filter bestätigt werden.",
+                "Funkstille braucht Zugriff auf die Kontakte und muss als Anruf-Filter bestätigt werden.",
                 14f, col(R.color.warn_text)
             ).apply { setPadding(0, dp(4), 0, 0) })
             c.addView(buttonRow(button("Einrichtung starten", true) { setup() }))
@@ -395,46 +348,6 @@ class MainActivity : Activity() {
         mainRow.addView(sw)
         main.addView(mainRow)
         root.addView(main)
-
-        // Umleitung
-        val fwd = card()
-        fwd.addView(cardTitle("Umleitung"))
-        fwd.addView(muted("Wohin Anrufer geleitet werden, wenn sie abgewiesen werden."))
-        fwd.addView(segmented(listOf("Wunschnummer", "Mailbox"), if (store.forwardMode == "mailbox") 1 else 0) { i ->
-            store.forwardMode = if (i == 1) "mailbox" else "number"
-            render()
-        })
-        if (store.forwardMode == "mailbox") {
-            fwd.addView(text("Mailbox: " + store.mailboxNumber.ifBlank { "keine Nummer gesetzt" }, 15f).apply {
-                setPadding(0, dp(12), 0, 0)
-            })
-            fwd.addView(buttonRow(button("Mailbox-Nummer eingeben") {
-                ask("Mailbox-Nummer", "leer lassen = keine Umleitung", InputType.TYPE_CLASS_PHONE) { v ->
-                    store.mailboxNumber = Numbers.international(v)
-                    render()
-                }
-            }))
-        } else {
-            val shown = if (store.forwardNumber.isBlank()) "noch nicht gewählt"
-            else (store.forwardLabel + " " + store.forwardNumber).trim()
-            fwd.addView(text("Ziel: $shown", 15f).apply { setPadding(0, dp(12), 0, 0) })
-            fwd.addView(buttonRow(
-                button("Aus Telefonbuch") { pickContact(reqForward) },
-                button("Nummer eingeben") {
-                    ask("Wunschnummer", "z. B. 0664 1234567", InputType.TYPE_CLASS_PHONE) { v ->
-                        store.forwardNumber = Numbers.international(v)
-                        store.forwardLabel = ""
-                        if (store.active) sendForwarding()
-                        render()
-                    }
-                }
-            ))
-        }
-        fwd.addView(buttonRow(
-            button("Umleitung senden") { sendForwarding() },
-            button("Umleitung löschen") { Forwarding.send(this, Forwarding.DEACTIVATE) }
-        ))
-        root.addView(fwd)
 
         // Listen
         root.addView(listCard("Sperrliste", "Muster gilt für alle Nummern, die diese Ziffern enthalten (z. B. 8275).", Store.KEY_BLOCK))
